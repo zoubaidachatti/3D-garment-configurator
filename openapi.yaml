@@ -1,0 +1,202 @@
+openapi: 3.1.0
+info:
+  title: Atelier Design API
+  version: 1.0.0
+  description: Save, share, and browse hoodie designs.
+servers:
+  - url: /api
+paths:
+  /designs:
+    get:
+      operationId: listDesigns
+      summary: List recently saved public designs
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Recent design summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DesignSummary"
+        "500":
+          description: The design store is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: saveDesign
+      summary: Save a shareable hoodie design
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveDesignRequest"
+      responses:
+        "201":
+          description: The saved design
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Design"
+        "400":
+          description: Invalid design data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: The request body is too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: The design store is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /designs/{id}:
+    get:
+      operationId: getDesign
+      summary: Get a saved design for editing or sharing
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The saved design
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Design"
+        "404":
+          description: No design exists with this ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: The design store is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+components:
+  schemas:
+    SaveDesignRequest:
+      type: object
+      additionalProperties: false
+      required: [name, garmentColor, fabric, print]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        garmentColor:
+          type: string
+          pattern: "^#[0-9a-fA-F]{6}$"
+        fabric:
+          type: string
+          enum: [cotton, fleece, denim]
+        print:
+          oneOf:
+            - $ref: "#/components/schemas/PrintDesign"
+            - type: "null"
+    PrintDesign:
+      type: object
+      additionalProperties: false
+      required: [dataUrl, name, aspectRatio, x, y, scale, rotation]
+      properties:
+        dataUrl:
+          type: string
+          maxLength: 1500000
+          pattern: "^data:image/(webp|png|jpeg);base64,"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        aspectRatio:
+          type: number
+          minimum: 0.25
+          maximum: 4
+        x:
+          type: number
+          minimum: -0.04
+          maximum: 0.04
+        y:
+          type: number
+          minimum: -0.16
+          maximum: 0.16
+        scale:
+          type: number
+          minimum: 0.045
+          maximum: 0.12
+        rotation:
+          type: number
+          minimum: -180
+          maximum: 180
+    Design:
+      allOf:
+        - $ref: "#/components/schemas/SaveDesignRequest"
+        - type: object
+          required: [id, createdAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            createdAt:
+              type: string
+              format: date-time
+    DesignSummary:
+      type: object
+      required: [id, name, createdAt, garmentColor, fabric, hasPrint]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        garmentColor:
+          type: string
+        fabric:
+          type: string
+          enum: [cotton, fleece, denim]
+        hasPrint:
+          type: boolean
+        printName:
+          type: [string, "null"]
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
